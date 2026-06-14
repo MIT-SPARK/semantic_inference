@@ -3,7 +3,7 @@ launch:
   # Segmentation configuration
   - arg: {name: instance_seg_env, default: $(env HOME)/environments/gdsam2, description: Path to instance segmentation environment}
   - arg: {name: model_name, default: gdsam2, description: Name of the segmentation model to use}
-  - arg: {name: config_path, default: $(find-pkg-share semantic_inference_ros)/config/instance_segmentation/$(var model_name).yaml, description: Configuration file for instance segmentation object detector}
+  - arg: {name: config_path, default: $(find-pkg-share semantic_inference_ros)/config/models/instance/$(var model_name).yaml, description: Configuration file for instance segmentation object detector}
   # compression and logging
   - arg: {name: compressed_rgb, default: 'false', description: Triggers decompression for RGB stream}
   # Run options
@@ -12,8 +12,7 @@ launch:
   # Colormap and label grouping
   - arg: {name: run_backprojection, default: 'false', description: Triggers point cloud backprojection with RGB semantics}
   - arg: {name: backprojection_config, default: '{}', description: Extra parameters for backprojection}
-  # - arg: {name: colormap_path, default: $(find-pkg-share semantic_inference_ros)/config/distinct_150_colors.csv, description: Visualization colormap}
-  - arg: {name: colormap_path, default: $(find-pkg-share semantic_inference_ros)/config/hydra_object_gdsam_colors.csv, description: Visualization colormap}
+  - arg: {name: colormap_path, default: $(find-pkg-share semantic_inference_ros)/config/colors/distinct_150_colors.csv, description: Visualization colormap}
   - arg: {name: image_topic, default: color/image_raw, description: Camera topic to use for backprojection coloring}
   # nodes
   - node:  # Decompress RGB stream
