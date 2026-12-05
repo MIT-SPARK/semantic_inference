@@ -42,7 +42,7 @@ semantic-inference = "semantic_inference.__main__:cli"
 
 [project.optional-dependencies]
 dev = ["pytest"]
-siglip = ["transformers>=4.51.3,<5"]
+siglip = ["transformers>=4.51.3,<5", "sentencepiece"]
 openset = [
     "clip@git+https://github.com/openai/CLIP.git",
     "open_clip_torch",

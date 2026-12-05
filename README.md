@@ -90,7 +90,7 @@ Once you've added this repository to your workspace, follow one (or both) of the
 `semantic_inference` is not intended for standalone usage.
 Instead, the intention is for the launch files in `semantic_inference` to be used in a larger project.
 More details about including them can be found in the [closed-set](docs/closed_set.md#using-closed-set-segmentation-online) and [open-set](docs/open_set.md#using-open-set-segmentation-online) documentation.
-For SigLIP image embeddings from Python, see [image embeddings](docs/image_embeddings.md).
+For SigLIP image and text embeddings in Python or ROS, see [embedding encoders](docs/image_embeddings.md).
 
 However, it is possible to do something like
 ```

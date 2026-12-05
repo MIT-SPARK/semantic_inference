@@ -27,21 +27,24 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
-"""SigLIP image embeddings."""
+"""SigLIP image and text embeddings."""
+
+from dataclasses import dataclass
 
 import torch
+from spark_config import Config, register_config
 
 
 class SiglipEncoder(torch.nn.Module):
-    """Encode RGB images using a local SigLIP or SigLIP2 model snapshot."""
+    """Encode images and text using a local SigLIP or SigLIP2 snapshot."""
 
     def __init__(self, model_path):
         super().__init__()
-        from transformers import AutoImageProcessor, AutoModel
+        from transformers import AutoModel, AutoProcessor
 
         self.model = AutoModel.from_pretrained(model_path, local_files_only=True).eval()
-        self.processor = AutoImageProcessor.from_pretrained(
-            model_path, local_files_only=True, use_fast=False
+        self.processor = AutoProcessor.from_pretrained(
+            model_path, local_files_only=True, use_fast=True
         )
 
     @torch.inference_mode()
@@ -51,3 +54,28 @@ class SiglipEncoder(torch.nn.Module):
         inputs = inputs.to(device=self.model.device, dtype=self.model.dtype)
         features = self.model.get_image_features(**inputs).float()
         return torch.nn.functional.normalize(features, dim=-1)
+
+    embed_image = forward
+
+    @torch.inference_mode()
+    def embed_text(self, text):
+        """Return normalized float32 features for one prompt or a batch."""
+        inputs = self.processor(
+            text=text,
+            padding="max_length",
+            truncation=True,
+            max_length=self.model.config.text_config.max_position_embeddings,
+            return_tensors="pt",
+        ).to(self.model.device)
+        features = self.model.get_text_features(**inputs).float()
+        return torch.nn.functional.normalize(features, dim=-1)
+
+
+@register_config(
+    "embedding", name="siglip", constructor=lambda cfg: SiglipEncoder(cfg.model_name)
+)
+@dataclass
+class SiglipConfig(Config):
+    """Configuration for a local SigLIP or SigLIP2 snapshot."""
+
+    model_name: str = ""

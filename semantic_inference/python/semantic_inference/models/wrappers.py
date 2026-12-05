@@ -38,6 +38,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torchvision
+from PIL import Image
 from spark_config import Config, register_config
 from torchvision.ops import box_convert
 
@@ -256,6 +257,12 @@ class ClipWrapper(nn.Module):
         tokens = self._tokenize(text).to(self.device)
         return self.model.encode_text(tokens)
 
+    @torch.no_grad()
+    def embed_image(self, image):
+        """Encode one RGB uint8 image using the model's preprocessing."""
+        img = self._transform(Image.fromarray(image)).unsqueeze(0).to(self.device)
+        return self(img)
+
 
 @register_config("clip", name="clip", constructor=ClipWrapper)
 @dataclasses.dataclass
@@ -268,6 +275,12 @@ class ClipConfig(Config):
     def load(cls, filepath):
         """Load config from file."""
         return Config.load(cls, filepath)
+
+
+@register_config("embedding", name="clip", constructor=ClipWrapper)
+@dataclasses.dataclass
+class ClipEmbeddingConfig(ClipConfig):
+    """CLIP configuration for whole-image and text embeddings."""
 
 
 class OpenClipWrapper(nn.Module):
@@ -283,7 +296,7 @@ class OpenClipWrapper(nn.Module):
             config.model_name, pretrained=config.pretrained
         )
         self._canary_param = nn.Parameter(torch.empty(0))
-        # TODO(nathan) load tokenize function
+        self._tokenize = open_clip.get_tokenizer(config.model_name)
 
     @classmethod
     def construct(cls, **kwargs):
@@ -294,7 +307,7 @@ class OpenClipWrapper(nn.Module):
 
     def forward(self, imgs):
         """Encode multiple images (without transformation)."""
-        return self.visual.model(imgs)
+        return self.model.encode_image(imgs)
 
     @property
     def input_size(self):
@@ -321,6 +334,12 @@ class OpenClipWrapper(nn.Module):
         tokens = self._tokenize(text).to(self.device)
         return self.model.encode_text(tokens)
 
+    @torch.no_grad()
+    def embed_image(self, image):
+        """Encode one RGB uint8 image using the model's preprocessing."""
+        img = self._transform(Image.fromarray(image)).unsqueeze(0).to(self.device)
+        return self(img)
+
 
 @register_config("clip", name="open_clip", constructor=OpenClipWrapper)
 @dataclasses.dataclass
@@ -334,6 +353,12 @@ class OpenClipConfig(Config):
     def load(cls, filepath):
         """Load config from file."""
         return Config.load(cls, filepath)
+
+
+@register_config("embedding", name="open_clip", constructor=OpenClipWrapper)
+@dataclasses.dataclass
+class OpenClipEmbeddingConfig(OpenClipConfig):
+    """OpenCLIP configuration for whole-image and text embeddings."""
 
 
 class YoloInstanceSegmenterBase(nn.Module):
