@@ -38,11 +38,15 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torchvision
-from PIL import Image
 from spark_config import Config, register_config
 from torchvision.ops import box_convert
+from torchvision.transforms import InterpolationMode, v2
 
 from semantic_inference.misc import models_path
+from semantic_inference.models.patch_extractor import (
+    center_crop,
+    get_image_preprocessor,
+)
 
 
 class FastSAMSegmentation(nn.Module):
@@ -218,6 +222,7 @@ class ClipWrapper(nn.Module):
         self.model, self._transform = clip.load(config.model_name)
         self._canary_param = nn.Parameter(torch.empty(0))
         self._tokenize = clip.tokenize
+        self._preprocess = get_image_preprocessor(self.input_size)
 
     @torch.no_grad()
     def forward(self, imgs):
@@ -259,9 +264,10 @@ class ClipWrapper(nn.Module):
 
     @torch.no_grad()
     def embed_image(self, image):
-        """Encode one RGB uint8 image using the model's preprocessing."""
-        img = self._transform(Image.fromarray(image)).unsqueeze(0).to(self.device)
-        return self(img)
+        """Encode one RGB uint8 image using tensor preprocessing."""
+        img = torch.as_tensor(image, device=self.device).permute(2, 0, 1)
+        img = center_crop(self._preprocess(img), self.input_size)
+        return self(img.unsqueeze(0))
 
 
 @register_config("clip", name="clip", constructor=ClipWrapper)
@@ -292,7 +298,7 @@ class OpenClipWrapper(nn.Module):
         import open_clip
 
         self.config = config
-        self.model, _, self._transform = open_clip.create_model_and_transforms(
+        self.model = open_clip.create_model(
             config.model_name, pretrained=config.pretrained
         )
         self._canary_param = nn.Parameter(torch.empty(0))
@@ -336,9 +342,29 @@ class OpenClipWrapper(nn.Module):
 
     @torch.no_grad()
     def embed_image(self, image):
-        """Encode one RGB uint8 image using the model's preprocessing."""
-        img = self._transform(Image.fromarray(image)).unsqueeze(0).to(self.device)
-        return self(img)
+        """Encode one RGB uint8 image using tensor preprocessing."""
+        from open_clip.transform import center_crop_or_pad
+
+        img = torch.as_tensor(image, device=self.device).permute(2, 0, 1)
+        cfg = self.model.visual.preprocess_cfg
+        target = cfg["size"]
+        target = (target, target) if isinstance(target, int) else target
+        if cfg["resize_mode"] == "squash":
+            size = target
+        elif cfg["resize_mode"] == "shortest" and target[0] == target[1]:
+            size = target[0]
+        else:
+            ratios = [d / t for d, t in zip(img.shape[-2:], target)]
+            ratio = max(ratios) if cfg["resize_mode"] == "longest" else min(ratios)
+            size = [round(d / ratio) for d in img.shape[-2:]]
+
+        mode = "bilinear" if cfg["interpolation"] == "bilinear" else "bicubic"
+        mode = InterpolationMode[mode.upper()]
+        img = v2.functional.resize(img, size, interpolation=mode, antialias=True)
+        img = center_crop_or_pad(img, target, fill=cfg["fill_color"])
+        img = v2.functional.to_dtype(img, torch.float32, scale=True)
+        img = v2.functional.normalize(img, cfg["mean"], cfg["std"])
+        return self(img.unsqueeze(0))
 
 
 @register_config("clip", name="open_clip", constructor=OpenClipWrapper)

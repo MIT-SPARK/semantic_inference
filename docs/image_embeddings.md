@@ -9,18 +9,17 @@ pip install './semantic_inference[siglip]'
 Load a local SigLIP or SigLIP2 model snapshot and encode RGB images:
 
 ```python
-from PIL import Image
+import imageio.v3 as iio
+
 from semantic_inference.models import SiglipEncoder
 
 encoder = SiglipEncoder("/weights/siglip2-base-patch16-224").to("cuda").eval()
-with Image.open("image.jpg") as image:
-    features = encoder(image.convert("RGB"))
-
+features = encoder(iio.imread("image.jpg"))
 text_features = encoder.embed_text(["a chair", "a table"])
 ```
 
-The encoder accepts a PIL image, an RGB uint8 NumPy array, or a list of either for a
-batch. It applies the snapshot's image preprocessing and returns an L2-normalized
+The encoder accepts an RGB uint8 NumPy array or a list of arrays for a batch.
+It applies the snapshot's image preprocessing and returns an L2-normalized
 float32 tensor with shape `(batch_size, feature_size)` on the model's device.
 Text embeddings use the same device, shape, and normalization. The snapshot must
 include the model, image processor, and tokenizer files; loading downloads nothing.
