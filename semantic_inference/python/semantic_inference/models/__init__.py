@@ -36,6 +36,7 @@ from semantic_inference.models.mask_functions import *
 from semantic_inference.models.openset_segmenter import *
 from semantic_inference.models.patch_extractor import *
 from semantic_inference.models.segment_refinement import *
+from semantic_inference.models.siglip import SiglipEncoder
 from semantic_inference.models.wrappers import *
 
 
