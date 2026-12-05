@@ -77,10 +77,11 @@ echo "build: {cmake-args: [--no-warn-unused-cli, -DCMAKE_BUILD_TYPE=Release]}" >
 
 </details>
 
-Once you've added this repository to your workspace, follow one (or both) of the following setup-guides as necessary:
+Once you've added this repository to your workspace, follow the relevant setup guides:
 - [Closed-Set](docs/closed_set.md#setting-up)
 - [Open-Set](docs/open_set.md#setting-up)
 - [Instance-Seg](docs/instance_seg.md)
+- [Image and text embeddings](docs/embeddings.md)
 
 > **Note** </br>
 > Some of our other (larger) packages have or will have more accessible guides to getting `semantic_inference` set up for specific applications, such as [Hydra](https://github.com/MIT-SPARK/Hydra), [Khronos](https://github.com/MIT-SPARK/Khronos) or [Clio](https://github.com/MIT-SPARK/Clio).
@@ -90,8 +91,6 @@ Once you've added this repository to your workspace, follow one (or both) of the
 `semantic_inference` is not intended for standalone usage.
 Instead, the intention is for the launch files in `semantic_inference` to be used in a larger project.
 More details about including them can be found in the [closed-set](docs/closed_set.md#using-closed-set-segmentation-online) and [open-set](docs/open_set.md#using-open-set-segmentation-online) documentation.
-For SigLIP image and text embeddings in Python or ROS, see [embedding encoders](docs/image_embeddings.md).
-
 However, it is possible to do something like
 ```
 ros2 launch semantic_inference_ros closed_set.launch.yaml
