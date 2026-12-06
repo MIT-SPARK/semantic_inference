@@ -1,12 +1,15 @@
 ---
 launch:
+  - arg: {name: env_path, default: $(env HOME)/.semantic_inference/env, description: Path to semantic_inference python environment}
+  - arg: {name: encoder, default: clip, description: 'Encoder type: clip, open_clip, or siglip'}
   - arg: {name: model_name, default: ViT-L/14, description: Language encoder to use}
   - arg: {name: use_cuda, default: 'true', description: use GPU}
-  - node:
+  - pyenv_node:
       pkg: semantic_inference_ros
       exec: text_embedding_node
       name: text_embedding_node
+      pyenv: $(var env_path)
       param:
         - name: config
-          value: '{model: {model_name: $(var model_name)}, use_cuda: $(var use_cuda)}'
+          value: '{model: {type: $(var encoder), model_name: $(var model_name)}, use_cuda: $(var use_cuda)}'
           type: str

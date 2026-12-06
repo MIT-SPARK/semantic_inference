@@ -30,9 +30,27 @@
 """Test various wrappers."""
 
 import helpers
+import numpy as np
 import pytest
+import torch
 
 import semantic_inference.models as models
+
+
+@helpers.parametrize_device
+def test_clip_image_matches_existing_tensor_preprocessing(monkeypatch, device):
+    clip = pytest.importorskip("clip")
+    model = clip.model.CLIP(16, 32, 1, 64, 16, 8, 32, 64, 1, 1)
+    monkeypatch.setattr(clip, "load", lambda _: (model, clip.clip._transform(32)))
+    encoder = models.ClipWrapper.construct().to(device).eval()
+    rgb = np.arange(45 * 67 * 3, dtype=np.uint8).reshape(45, 67, 3)
+    image = torch.from_numpy(rgb).to(device).permute(2, 0, 1)
+    image = models.get_image_preprocessor(32)(image)
+    image = models.center_crop(image, 32).unsqueeze(0)
+    expected = encoder(image)
+    assert expected.shape == (1, 16)
+    assert expected.norm() > 0
+    torch.testing.assert_close(encoder.embed_image(rgb), expected)
 
 
 @pytest.mark.skipif(not helpers.validate_modules("clip"), reason="tbd")

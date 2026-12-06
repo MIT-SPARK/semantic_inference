@@ -16,7 +16,7 @@ from semantic_inference.models import default_device
 class TextEmbeddingNodeConfig(sc.Config):
     """Configuration for TextEmbeddingNode."""
 
-    model: Any = sc.config_field("clip", default="clip")
+    model: Any = sc.config_field("embedding", default="clip")
     use_cuda: bool = True
 
 
@@ -35,6 +35,7 @@ class TextEmbeddingNode(Node):
         self._model = self.config.model.create().to(
             default_device(self.config.use_cuda)
         )
+        self._model.eval()
         self.get_logger().info("finished initializing!")
         self._embedder = semantic_inference_ros.PromptEncoder(self, self._model)
 

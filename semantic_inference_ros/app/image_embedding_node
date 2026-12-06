@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Script to parse a rosbag and produce a timestamped list of clip vectors."""
+"""Publish whole-image embeddings and encode language prompts."""
 
 from dataclasses import dataclass, field
+from typing import Any
 
 import rclpy
 import spark_config as sc
-import torch
 from rclpy.node import Node
 
 import semantic_inference.models as models
@@ -15,30 +15,31 @@ from semantic_inference_ros import Conversions, ImageWorkerConfig
 
 
 @dataclass
-class ClipPublisherConfig(sc.Config):
-    """Configuration for ClipPublisherNode."""
+class ImageEmbeddingNodeConfig(sc.Config):
+    """Configuration for ImageEmbeddingNode."""
 
     worker: ImageWorkerConfig = field(default_factory=ImageWorkerConfig)
-    model: models.ClipConfig = field(default_factory=models.ClipConfig)
+    model: Any = sc.config_field("embedding", default="clip")
+    use_cuda: bool = True
 
 
-class ClipPublisherNode(Node):
+class ImageEmbeddingNode(Node):
     """Node that publishes image feature embeddings."""
 
     def __init__(self):
         """Start subscriber and publisher."""
-        super().__init__("clip_publisher_node")
+        super().__init__("image_embedding_node")
         config = sc.Config.loads(
-            ClipPublisherConfig,
+            ImageEmbeddingNodeConfig,
             self.declare_parameter("config", "").get_parameter_value().string_value,
         )
 
         self.get_logger().info(f"Initializing with {config}")
-        self._device = models.default_device()
-        self._model = models.ClipWrapper(config.model).to(self._device)
+        if config.worker.encoding != "rgb8":
+            raise ValueError("Image embeddings require rgb8 worker encoding")
+
+        self._model = config.model.create().to(models.default_device(config.use_cuda))
         self._model.eval()
-        self._transform = models.get_image_preprocessor(self._model.input_size)
-        self._transform = self._transform.to(self._device)
         self.get_logger().info("Finished initializing!")
 
         self._embedder = semantic_inference_ros.PromptEncoder(self, self._model)
@@ -48,12 +49,7 @@ class ClipPublisherNode(Node):
         )
 
     def _spin_once(self, header, img):
-        # TODO(nathan) check bgr vs rgb
-        with torch.no_grad():
-            img = torch.from_numpy(img).to(self._device).permute((2, 0, 1))
-            img = models.center_crop(self._transform(img), self._model.input_size)
-            feature = torch.squeeze(self._model(img.unsqueeze(0)).cpu())
-
+        feature = self._model.embed_image(img).squeeze(0).cpu()
         msg = Conversions.to_stamped_feature(header, feature)
         self._pub.publish(msg)
 
@@ -68,7 +64,7 @@ def main():
 
     node = None
     try:
-        node = ClipPublisherNode()
+        node = ImageEmbeddingNode()
         semantic_inference_ros.setup_ros_log_forwarding(node)
         rclpy.spin(node)
     except KeyboardInterrupt:
