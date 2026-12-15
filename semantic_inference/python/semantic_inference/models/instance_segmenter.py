@@ -88,6 +88,7 @@ class InstanceSegmenterConfig(Config):
             BoxMOT-backed tracker.
         refinement: Optional mask refinement after the tracker update
         rotation_type: Amount of rotation to apply (0, 90 c/ccw, 180).
+        mask_overlap_policy: Use detection order or confidence for overlapping pixels.
         label_offset: Fixed offset to apply to labels
     """
 
@@ -100,6 +101,7 @@ class InstanceSegmenterConfig(Config):
         default_factory=SegmentRefinement.Config
     )
     rotation_type: str = "none"
+    mask_overlap_policy: str = "detection_order"
     category_offset: int = 1
 
 
@@ -113,6 +115,11 @@ class InstanceSegmenter(nn.Module):
         self._canary_param = nn.Parameter(torch.empty(0))
 
         self.config = config
+        if config.mask_overlap_policy not in ("detection_order", "confidence"):
+            raise ValueError(
+                f"Unknown mask overlap policy: {config.mask_overlap_policy}"
+            )
+
         self._rotator = ImageRotator(RotationType(config.rotation_type))
         self.segmenter = self.config.instance_model.create()
         self.instance_tracker = (
@@ -210,7 +217,11 @@ class InstanceSegmenter(nn.Module):
             instances = np.zeros(masks[0].shape, dtype=np.uint32)
             masks = masks.cpu().numpy()
             category_ids = categories.cpu().numpy()
-            for i in range(masks.shape[0]):
+            order = range(masks.shape[0])
+            if self.config.mask_overlap_policy == "confidence":
+                order = np.argsort(confidences.cpu().numpy(), kind="stable")
+
+            for i in order:
                 raw_id = int(track_ids[i])
                 if raw_id < 0:
                     # Tracker did not associate this detection to a track this frame;

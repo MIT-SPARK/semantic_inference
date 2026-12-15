@@ -66,3 +66,7 @@ launch:
     - set_remap: {from: "color/image_raw", to: "YOUR_INPUT_TOPIC_HERE"}
     - include:  {file: "$(find-pkg-share semantic_inference_ros)/launch/instance_segmentation.launch.yaml"}
 ```
+
+To give the highest-confidence detection each overlapping pixel, set `mask_overlap_policy: confidence` in the `InstanceSegmenter` configuration.
+The default, `detection_order`, lets later detections overwrite earlier ones.
+Both policies preserve the detection-to-instance-ID mapping.

@@ -33,6 +33,29 @@ class Detections(nn.Module):
         )
 
 
+def test_confidence_overlap_preserves_ids():
+    class OverlappingDetections(nn.Module):
+        def forward(self, image):
+            masks = torch.ones((2, *image.shape[:2]), dtype=torch.bool)
+            return (
+                torch.tensor([0, 1]),
+                masks,
+                torch.zeros((2, 4)),
+                torch.tensor([0.9, 0.4]),
+            )
+
+    config = InstanceSegmenterConfig(mask_overlap_policy="confidence")
+    config.instance_model = SimpleNamespace(create=OverlappingDetections)
+    config.instance_tracker = SimpleNamespace(
+        create=lambda: SimpleNamespace(update=lambda *args: np.array([7, 11]))
+    )
+    result = InstanceSegmenter(config).segment(np.zeros((2, 3, 3), dtype=np.uint8))
+
+    np.testing.assert_array_equal(result.instances, np.full((2, 3), (8 << 16) | 1))
+    np.testing.assert_array_equal(result.track_ids, [7, 11])
+    torch.testing.assert_close(result.categories, torch.tensor([0, 1]))
+
+
 @helpers.parametrize_device
 @pytest.mark.parametrize("rotation", ["none", "ROTATE_90_CLOCKWISE"])
 def test_refinement_keeps_track_alignment(device, rotation):
