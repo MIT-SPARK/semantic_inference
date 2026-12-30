@@ -88,6 +88,7 @@ class InstanceSegmenterConfig(Config):
             BoxMOT-backed tracker.
         refinement: Optional mask refinement after the tracker update
         rotation_type: Amount of rotation to apply (0, 90 c/ccw, 180).
+        sort_by_confidence: Apply masks with higher confidence first
         label_offset: Fixed offset to apply to labels
     """
 
@@ -100,6 +101,7 @@ class InstanceSegmenterConfig(Config):
         default_factory=SegmentRefinement.Config
     )
     rotation_type: str = "none"
+    sort_by_confidence: bool = True
     category_offset: int = 1
 
 
@@ -210,7 +212,11 @@ class InstanceSegmenter(nn.Module):
             instances = np.zeros(masks[0].shape, dtype=np.uint32)
             masks = masks.cpu().numpy()
             category_ids = categories.cpu().numpy()
-            for i in range(masks.shape[0]):
+            order = range(masks.shape[0])
+            if self.config.sort_by_confidence:
+                order = np.argsort(confidences.cpu().numpy(), kind="stable")
+
+            for i in order:
                 raw_id = int(track_ids[i])
                 if raw_id < 0:
                     # Tracker did not associate this detection to a track this frame;
