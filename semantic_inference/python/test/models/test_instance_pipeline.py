@@ -44,7 +44,7 @@ def test_confidence_overlap_preserves_ids():
                 torch.tensor([0.9, 0.4]),
             )
 
-    config = InstanceSegmenterConfig(mask_overlap_policy="confidence")
+    config = InstanceSegmenterConfig(sort_by_confidence=True)
     config.instance_model = SimpleNamespace(create=OverlappingDetections)
     config.instance_tracker = SimpleNamespace(
         create=lambda: SimpleNamespace(update=lambda *args: np.array([7, 11]))
